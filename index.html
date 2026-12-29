@@ -47,7 +47,7 @@ button.ghost,.btn.ghost{background:transparent;color:#f4efe4;border:2px solid #f
 // Stupid Game: Don't Click! – WEB DEMO (60 s).  Same rules as the Android game v0.9.36:
 // tap toilet paper, never Mr. Log; rage system, his tricks, BIG LOG boss at 0:45.
 // ======================================================================
-const GOATCOUNTER = "";   // e.g. "dontclickmrlog" once the free GoatCounter account exists
+const GOATCOUNTER = "dontclickmrlog";   // e.g. "dontclickmrlog" once the free GoatCounter account exists
 const DEMO_URL = "https://dontclickmrlog.github.io/";   // public address of this demo (GitHub Pages, main page)
 const STORE = "https://play.google.com/store/apps/details?id=com.mrlog.dontclick&referrer=utm_source%3Dweb_demo%26utm_medium%3Ddemo%26utm_campaign%3Dweb_demo";
 const ROUND_TIME = 60, START_LIVES = 3, BOSS_AT = 45, BOSS_BONUS = 500;
@@ -125,8 +125,15 @@ function sfx(n, db = 0, pitch = 1) {
 function vibrate(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
 
 // analytics (GoatCounter – no cookies; off until GOATCOUNTER is set)
-function track(ev) { try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: "demo-" + ev, title: ev, event: true}); } catch (e) {} }
-if (GOATCOUNTER) { const s = document.createElement("script"); s.async = true; s.src = "https://gc.zgo.at/count.js"; s.dataset.goatcounter = "https://" + GOATCOUNTER + ".goatcounter.com/count"; document.head.appendChild(s); }
+const gcQueue = [];
+function gcSend(ev) { try { window.goatcounter.count({path: "demo-" + ev, title: ev, event: true}); } catch (e) {} }
+function track(ev) { if (window.goatcounter && window.goatcounter.count) gcSend(ev); else if (GOATCOUNTER) gcQueue.push(ev); }
+if (GOATCOUNTER) {
+  const s = document.createElement("script"); s.async = true; s.src = "https://gc.zgo.at/count.js";
+  s.dataset.goatcounter = "https://" + GOATCOUNTER + ".goatcounter.com/count";
+  s.onload = () => setTimeout(() => { while (gcQueue.length) gcSend(gcQueue.shift()); }, 300);
+  document.head.appendChild(s);
+}
 
 // ---------------- canvas / layout ----------------
 const cv = document.getElementById("c"), ctx = cv.getContext("2d");

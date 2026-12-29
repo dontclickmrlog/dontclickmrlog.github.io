@@ -8,11 +8,11 @@
 <meta name="description" content="Tap the toilet paper. NEVER tap Mr. Log. 60 seconds, free, no install.">
 <meta property="og:title" content="Stupid Game: Don't Click! – can you beat my score?">
 <meta property="og:description" content="Tap the paper. NEVER tap Mr. Log. 60 seconds, right in your browser.">
-<meta property="og:image" content="a/icon.webp">
+<meta property="og:image" content="https://dontclickmrlog.github.io/icon.webp">
 <meta name="theme-color" content="#181410">
-<link rel="icon" href="a/icon.webp">
+<link rel="icon" href="icon.webp">
 <style>
-@font-face{font-family:Poppins;src:url(a/poppins.woff2) format("woff2");font-weight:700;font-display:block}
+@font-face{font-family:Poppins;src:url(poppins.woff2) format("woff2");font-weight:700;font-display:block}
 html,body{margin:0;height:100%;background:#0d0b09;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #ui{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-family:Poppins,Arial,sans-serif}
@@ -48,7 +48,7 @@ button.ghost,.btn.ghost{background:transparent;color:#f4efe4;border:2px solid #f
 // tap toilet paper, never Mr. Log; rage system, his tricks, BIG LOG boss at 0:45.
 // ======================================================================
 const GOATCOUNTER = "";   // e.g. "dontclickmrlog" once the free GoatCounter account exists
-const DEMO_URL = "https://dontclickmrlog.github.io/play/";   // public address of this demo (GitHub Pages)
+const DEMO_URL = "https://dontclickmrlog.github.io/";   // public address of this demo (GitHub Pages, main page)
 const STORE = "https://play.google.com/store/apps/details?id=com.mrlog.dontclick&referrer=utm_source%3Dweb_demo%26utm_medium%3Ddemo%26utm_campaign%3Dweb_demo";
 const ROUND_TIME = 60, START_LIVES = 3, BOSS_AT = 45, BOSS_BONUS = 500;
 const HOLE_COLS = [0.2, 0.5, 0.8], ROW_FRAC = [0.53, 0.705, 0.88], ROW_SCALE = [0.82, 0.91, 1.0];
@@ -105,7 +105,7 @@ const TF = (s, n) => T(s).replace("%d", n);
 // ---------------- assets ----------------
 const IMG = {}, MASK = {};
 const IMG_LIST = ["bg", "hole", "hole_front", "roll", "gold_roll", "bomb", "icon"].concat(FACES.map(f => "h_" + f), ["h_gold"]);
-function loadImg(n) { return new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = () => r(); i.src = "a/" + n + ".webp"; }); }
+function loadImg(n) { return new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = () => r(); i.src = n + ".webp"; }); }
 function makeMask(n) {
   const i = IMG[n]; if (!i) return;
   try { const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0); MASK[n] = {w: i.width, h: i.height, d: x.getImageData(0, 0, i.width, i.height).data}; } catch (e) {}
@@ -116,7 +116,7 @@ try { muted = localStorage.getItem("mrlog_muted") === "1"; } catch (e) {}
 const SND_LIST = ["plop", "ding", "punish", "laugh", "boom", "hiss", "taunt", "sting"];
 function initAudio() {
   if (AC) return; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
-  SND_LIST.forEach(n => fetch("a/" + n + ".mp3").then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b, d => SND[n] = d)).catch(() => {}));
+  SND_LIST.forEach(n => fetch(n + ".mp3").then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b, d => SND[n] = d)).catch(() => {}));
 }
 function sfx(n, db = 0, pitch = 1) {
   if (muted || !AC || !SND[n]) return;
@@ -405,13 +405,14 @@ function showUI(which) {
   if (which === "menu") {
     ui.innerHTML = `<div class="panel">
       <h1>STUPID GAME:<br>DON'T CLICK!</h1>
-      <img class="head" src="a/h_idle.webp" alt="Mr. Log">
+      <img class="head" src="h_idle.webp" alt="Mr. Log">
       ${beat ? `<p class="yellow" style="font-size:20px">${esc(TF("Your friend scored %d.", beat))}<br>${esc(T("Can you beat it?"))}</p>` : ""}
       <p style="font-size:18px">${esc(T("Tap the paper. NEVER tap Mr. Log."))}</p>
       <p class="small">${esc(T("60 seconds. 3 lives. Free, no install."))}</p>
       <button id="bPlay" class="btn play pulse">${T("PLAY")}</button>
       <a class="btn ghost" id="bStore" href="${STORE}" target="_blank" rel="noopener">${T("GET THE FULL GAME")}</a>
-      ${soundRow}</div>`;
+      ${soundRow}
+      <p class="small" style="margin-top:12px"><a style="color:#f2c230" href="https://linktr.ee/dontclickmrlog" target="_blank" rel="noopener">Social media</a> · <a style="color:#f2c230" href="https://docs.google.com/document/d/e/2PACX-1vSLMHdyGBCU_dDSSDeYgIp60j4Ts588_iKRSvKYJX9ETXbhblR_TXQ8ypIUmynAZ6UzaiqorgnVjP4A/pub" target="_blank" rel="noopener">Privacy policy</a> · dontclickmrlog@gmail.com<br>© 2026 Mr. Log Games</p></div>`;
   } else {
     let friend = "";
     if (beat) friend = score > beat ? `<p class="green">${esc(TF("You beat your friend's %d!", beat))}</p>` : `<p class="red">${esc(TF("Your friend still leads: %d", beat))}</p>`;

@@ -2,21 +2,590 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stupid Game: Don't Click! – Mr. Log Games</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Stupid Game: Don't Click! – play in your browser</title>
+<meta name="claude:search" content="A 60-second browser demo of a whack-a-mole style mobile game: tap the toilet paper rolls popping out of manholes and never tap the grumpy poop character Mr. Log. He cheats more as you do better, and a boss appears near the end. The end screen shows your score with a challenge-a-friend button and a link to the full Android game.">
+<meta name="description" content="Tap the toilet paper. NEVER tap Mr. Log. 60 seconds, free, no install.">
+<meta property="og:title" content="Stupid Game: Don't Click! – can you beat my score?">
+<meta property="og:description" content="Tap the paper. NEVER tap Mr. Log. 60 seconds, right in your browser.">
+<meta property="og:image" content="a/icon.webp">
+<meta name="theme-color" content="#181410">
+<link rel="icon" href="a/icon.webp">
 <style>
-body{margin:0;font-family:system-ui,sans-serif;background:#1d1a17;color:#f4ead8;text-align:center;padding:48px 20px}
-h1{font-size:2rem;margin:0 0 8px}p{max-width:520px;margin:12px auto;line-height:1.5;color:#d8ccb6}
-a{color:#ffcc33}.btn{display:inline-block;margin:20px 0;padding:14px 26px;background:#ffcc33;color:#1d1a17;border-radius:10px;font-weight:700;text-decoration:none}
-small{display:block;margin-top:40px;color:#9c8f7a}
+@font-face{font-family:Poppins;src:url(a/poppins.woff2) format("woff2");font-weight:700;font-display:block}
+html,body{margin:0;height:100%;background:#0d0b09;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+#ui{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-family:Poppins,Arial,sans-serif}
+.panel{pointer-events:auto;background:rgba(24,20,16,.92);border:3px solid #f2c230;border-radius:22px;padding:22px 22px 18px;width:min(88vw,460px);text-align:center;color:#f4efe4;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.panel h1{margin:0 0 4px;font-size:30px;line-height:1.1;color:#f2c230;letter-spacing:.5px}
+.panel h2{margin:2px 0 8px;font-size:20px;color:#f4efe4}
+.panel p{margin:6px 0;font-size:16px;line-height:1.35}
+.big{font-size:64px;line-height:1;color:#f2c230;margin:6px 0 0}
+.rank{font-size:20px;color:#5ad27a;margin:4px 0}
+.red{color:#e0503c}.green{color:#5ad27a}.yellow{color:#f2c230}
+button,.btn{display:block;width:100%;box-sizing:border-box;margin:10px 0 0;padding:14px 10px;border:0;border-radius:14px;font:700 20px Poppins,Arial,sans-serif;cursor:pointer;text-decoration:none;color:#181410;background:#f2c230}
+button.alt{background:#f4efe4}
+button.ghost,.btn.ghost{background:transparent;color:#f4efe4;border:2px solid #f4efe4;font-size:17px}
+.btn.play{background:#5ad27a;color:#181410}
+.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.head{width:150px;height:auto;margin:2px auto 0;display:block}
+.row{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.row button{margin:0;font-size:14px;padding:8px;width:auto;flex:1;background:transparent;color:#f4efe4;border:2px solid rgba(244,239,228,.5)}
+.small{font-size:13px!important;opacity:.8}
+#toast{position:fixed;left:50%;bottom:8%;transform:translateX(-50%);background:#f4efe4;color:#181410;font:700 16px Poppins,Arial;padding:10px 18px;border-radius:12px;opacity:0;transition:opacity .3s;pointer-events:none}
+.hidden{display:none!important}
 </style>
 </head>
 <body>
-<h1>Stupid Game: Don't Click!</h1>
-<p>Tap everything – except Mr. Log. A silly reflex game from Mr. Log Games.</p>
-<a class="btn" href="https://play.google.com/store/apps/details?id=com.mrlog.dontclick">Get it on Google Play</a>
-<p><a href="https://linktr.ee/dontclickmrlog">Social media</a> · <a href="https://docs.google.com/document/d/e/2PACX-1vSLMHdyGBCU_dDSSDeYgIp60j4Ts588_iKRSvKYJX9ETXbhblR_TXQ8ypIUmynAZ6UzaiqorgnVjP4A/pub">Privacy policy</a></p>
-<p>Contact: <a href="mailto:dontclickmrlog@gmail.com">dontclickmrlog@gmail.com</a></p>
-<small>© 2026 Mr. Log Games</small>
+<canvas id="c"></canvas>
+<div id="ui"></div>
+<div id="toast"></div>
+<script>
+"use strict";
+// ======================================================================
+// Stupid Game: Don't Click! – WEB DEMO (60 s).  Same rules as the Android game v0.9.36:
+// tap toilet paper, never Mr. Log; rage system, his tricks, BIG LOG boss at 0:45.
+// ======================================================================
+const GOATCOUNTER = "";   // e.g. "dontclickmrlog" once the free GoatCounter account exists
+const DEMO_URL = "https://dontclickmrlog.github.io/play/";   // public address of this demo (GitHub Pages)
+const STORE = "https://play.google.com/store/apps/details?id=com.mrlog.dontclick&referrer=utm_source%3Dweb_demo%26utm_medium%3Ddemo%26utm_campaign%3Dweb_demo";
+const ROUND_TIME = 60, START_LIVES = 3, BOSS_AT = 45, BOSS_BONUS = 500;
+const HOLE_COLS = [0.2, 0.5, 0.8], ROW_FRAC = [0.53, 0.705, 0.88], ROW_SCALE = [0.82, 0.91, 1.0];
+const HEAD_FOOT = 0.2 / 1.35, HEAD_LIFT = 50, BOSS_W = 860;
+const RAGE_AT = [0, 22, 60, 115, 195], RAGE_TIME_GAIN = 0.6;
+const CHEATS = {fake_gold: 1, quick_roll: 1, swap: 1, bomb: 2};
+const FACES = ["idle", "angry", "beg", "cry", "laugh2", "sleep"];
+const YELLOW = "#f2c230", INK = "#181410", PAPER = "#f4efe4", GREEN = "#5ad27a", RED = "#e0503c", ORANGE = "#ee8a2e", PURPLE = "#c05ae0";
+const RAGE_COLORS = [PAPER, YELLOW, ORANGE, RED, PURPLE];
+const RANKS = [[0, "Toilet Rookie"], [250, "Paper Chaser"], [500, "Roll Collector"], [800, "Plunger Pro"], [1200, "Sewer Legend"], [1700, "Lord of the Loo"], [2500, "Mr. Log's Nemesis"], [3500, "The One Who Must Not Be Tapped"]];
+
+// ---------------- language ----------------
+const qs = new URLSearchParams(location.search);
+let LANG = (qs.get("lang") || (navigator.language || "en")).toLowerCase().startsWith("pl") ? "pl" : "en";
+try { const s = localStorage.getItem("mrlog_lang"); if (s && !qs.get("lang")) LANG = s; } catch (e) {}
+const PL = {
+ "Tap the paper. NEVER tap Mr. Log.": "Klikaj papier. NIGDY nie klikaj Pana Kloca.",
+ "TAP IT!": "KLIKNIJ!", "NEVER TAP HIM!": "NIGDY GO NIE KLIKAJ!", "GOLD = BONUS! TAP IT!": "ZŁOTO = BONUS! KLIKAJ!",
+ "Got you.": "Mam cię.", "Shiny, huh? Got you.": "Błyszczy się, co? Mam cię.", "Should've been faster.": "Trzeba było szybciej.",
+ "You saw the fuse, right?": "Widziałeś lont, prawda?", "SWITCH!": "ZAMIANA!", "MR. LOG!": "PAN KLOC!", "FAKE GOLD!": "FAŁSZYWE ZŁOTO!",
+ "SWITCHED!": "ZAMIANA!", "BOMB!": "BOMBA!", "BIG LOG!": "WIELKI KLOC!", "TIME'S UP!": "KONIEC CZASU!", "YOU FELL FOR IT!": "DAŁEŚ SIĘ NABRAĆ!",
+ "BOSS DEFEATED!": "BOSS POKONANY!", "BOSS!": "BOSS!", "Enough. Meet BIG LOG.": "Dość. Poznaj WIELKIEGO KLOCA.",
+ "Don't. Touch. Me.": "Nie. Dotykaj. Mnie.", "I'm much bigger than I look.": "Jestem dużo większy, niż wyglądam.",
+ "Tap anything but me.": "Klikaj wszystko, tylko nie mnie.", "Almost there... I can wait.": "Już prawie... Mogę poczekać.", "Meet BIG LOG.": "Poznaj WIELKIEGO KLOCA.",
+ "You touched the BOSS!": "Dotknąłeś BOSSA!", "HE NOTICED YOU'RE WINNING.": "ZAUWAŻYŁ, ŻE WYGRYWASZ.", "NOW HE'S CHEATING.": "TERAZ OSZUKUJE.",
+ "HE'S SABOTAGING YOU.": "SABOTUJE CIĘ.", "CHAOS.": "CHAOS.", "I see what you're doing.": "Widzę, co kombinujesz.",
+ "Fine. No more Mr. Nice Log.": "Dobra. Koniec z miłym Panem Klocem.", "You asked for it.": "Sam się prosiłeś.", "NO. MORE. RULES.": "KONIEC. Z. ZASADAMI.",
+ "Toilet Rookie": "Toaletowy Żółtodziób", "Paper Chaser": "Łowca Papieru", "Roll Collector": "Kolekcjoner Rolek", "Plunger Pro": "Mistrz Przepychacza",
+ "Sewer Legend": "Legenda Kanałów", "Lord of the Loo": "Władca Kibla", "Mr. Log's Nemesis": "Zmora Pana Kloca", "The One Who Must Not Be Tapped": "Ten, Którego Nie Wolno Kliknąć",
+ "Too slow!": "Za wolno!", "Missed one!": "Jedna uciekła!", "Yawn.": "Ziew.", "Getting cocky?": "Za pewny siebie się zrobiłeś?", "Stop. That.": "Przestań. Natychmiast.",
+ "I hate you.": "Nienawidzę cię.", "STOP IT.": "PRZESTAŃ.", "combo lost": "combo stracone", "Lucky.": "Fart.", "Hmph.": "Hmpf.", "Next time.": "Następnym razem.",
+ "Stop doing that.": "Przestań to robić.", "Okay. I'm done playing fair.": "Dobra. Koniec grania fair.", "Hi!": "Cześć!", "Tap me!": "Kliknij mnie!", "Boo!": "Bu!",
+ "Miss me?": "Tęskniłeś?", "It's me!": "To ja!", "Peekaboo!": "A kuku!", "Pick me!": "Wybierz mnie!", "Go on...": "No dalej...",
+ "Bro is speedrunning boredom.": "Ziomek bije rekord w nudzeniu.", "I'd rather watch my phone charge.": "Wolę patrzeć, jak ładuje się telefon.",
+ "Hello? Anyone there?": "Halo? Jest tam kto?", "Did you fall asleep?": "Zasnąłeś?", "Tap something. Not me. Something.": "Kliknij coś. Nie mnie. Coś.",
+ "No mistakes? Suspicious.": "Zero błędów? Podejrzane.", "OK. Now I'm mad.": "Dobra. Teraz jestem zły.", "Fast fingers, huh? Let's see.": "Szybkie palce, co? Zobaczymy.",
+ "You like shiny things, huh?": "Lubisz błyskotki, co?", "COMBO! Fast taps = more points": "COMBO! Szybciej = więcej punktów",
+ "3 MISTAKES = GAME OVER": "3 BŁĘDY = KONIEC", "Fine. You win this one. Don't get used to it.": "Dobra. Tym razem wygrałeś. Nie przyzwyczajaj się.",
+ "Beginner's luck, you little turd.": "Fart początkującego, mały klocku.", "I let you win. Obviously.": "Dałem ci wygrać. To oczywiste.",
+ "You fell for it. Like everyone.": "Dałeś się nabrać. Jak wszyscy.", "Time's up. And I'm still here.": "Czas minął. A ja wciąż tu jestem.",
+ // UI
+ "PLAY": "GRAJ", "PLAY AGAIN": "JESZCZE RAZ", "CHALLENGE A FRIEND": "WYZWIJ ZNAJOMEGO", "GET THE FULL GAME": "PEŁNA GRA W GOOGLE PLAY",
+ "60 seconds. 3 lives. Free, no install.": "60 sekund. 3 życia. Za darmo, bez instalacji.",
+ "Your friend scored %d.": "Twój znajomy zdobył %d pkt.", "Can you beat it?": "Pobijesz to?",
+ "NEW RECORD!": "NOWY REKORD!", "Best: %d": "Rekord: %d", "You beat your friend's %d!": "Pobiłeś wynik znajomego (%d)!",
+ "Your friend still leads: %d": "Znajomy wciąż prowadzi: %d", "Link copied – paste it to a friend!": "Link skopiowany – wklej go znajomemu!",
+ "Full game: Endless mode, daily challenge, 14 tricks, hats, ranking.": "Pełna gra: tryb bez końca, wyzwanie dnia, 14 sztuczek, czapki, ranking.",
+ "SOUND: on": "DŹWIĘK: wł.", "SOUND: off": "DŹWIĘK: wył.", "POLSKI / ENGLISH": "POLSKI / ENGLISH", "Android · Google Play": "Android · Google Play",
+ "pts": "pkt", "Traps avoided: %d": "Uniknięte pułapki: %d", "I BEAT THE BOSS! +500": "POKONAŁEM BOSSA! +500",
+};
+const T = s => (LANG === "pl" && PL[s] !== undefined) ? PL[s] : s;
+const TF = (s, n) => T(s).replace("%d", n);
+
+// ---------------- assets ----------------
+const IMG = {}, MASK = {};
+const IMG_LIST = ["bg", "hole", "hole_front", "roll", "gold_roll", "bomb", "icon"].concat(FACES.map(f => "h_" + f), ["h_gold"]);
+function loadImg(n) { return new Promise(r => { const i = new Image(); i.onload = () => { IMG[n] = i; r(); }; i.onerror = () => r(); i.src = "a/" + n + ".webp"; }); }
+function makeMask(n) {
+  const i = IMG[n]; if (!i) return;
+  try { const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0); MASK[n] = {w: i.width, h: i.height, d: x.getImageData(0, 0, i.width, i.height).data}; } catch (e) {}
+}
+// sound (Web Audio – plays instantly on phones after the first tap)
+let AC = null, SND = {}, muted = false;
+try { muted = localStorage.getItem("mrlog_muted") === "1"; } catch (e) {}
+const SND_LIST = ["plop", "ding", "punish", "laugh", "boom", "hiss", "taunt", "sting"];
+function initAudio() {
+  if (AC) return; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  SND_LIST.forEach(n => fetch("a/" + n + ".mp3").then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b, d => SND[n] = d)).catch(() => {}));
+}
+function sfx(n, db = 0, pitch = 1) {
+  if (muted || !AC || !SND[n]) return;
+  try { const s = AC.createBufferSource(); s.buffer = SND[n]; s.playbackRate.value = pitch; const g = AC.createGain(); g.gain.value = Math.pow(10, db / 20); s.connect(g); g.connect(AC.destination); s.start(); } catch (e) {}
+}
+function vibrate(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
+
+// analytics (GoatCounter – no cookies; off until GOATCOUNTER is set)
+function track(ev) { try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({path: "demo-" + ev, title: ev, event: true}); } catch (e) {} }
+if (GOATCOUNTER) { const s = document.createElement("script"); s.async = true; s.src = "https://gc.zgo.at/count.js"; s.dataset.goatcounter = "https://" + GOATCOUNTER + ".goatcounter.com/count"; document.head.appendChild(s); }
+
+// ---------------- canvas / layout ----------------
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1, S = 1, LW = 1080, LH = 1920, OX = 0;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  if (W / H <= 1080 / 1920) { S = W / 1080; LH = H / S; OX = 0; }   // phone (tall): full width
+  else { S = H / 1920; LH = 1920; OX = (W / S - 1080) / 2; }          // desktop: centre column
+}
+addEventListener("resize", resize); resize();
+const holeX = c => 1080 * HOLE_COLS[c], holeY = r => LH * ROW_FRAC[r];
+
+// ---------------- game state ----------------
+let state = "menu", gt = 0, last = 0, pauseUntil = 0;
+let score, lives, combo, bestCombo, rage, rageLvl, pops, busy, spawnAt, tutLeft, lastTap, lastMistake, streakMarks;
+let dodges, goldSeen, goldClicked, greedy, fast, forceNext, reactSum, reactN, floats, sayTxt, sayUntil, banner, flashA, shakeT;
+let boss, bossSeen, bossWon, bossHits, endTitle, endQuote, fooled, record, best = 0, beat = parseInt(qs.get("beat") || "0", 10) || 0;
+try { best = parseInt(localStorage.getItem("mrlog_demo_best") || "0", 10) || 0; } catch (e) {}
+
+function reset() {
+  score = 0; lives = START_LIVES; combo = 0; bestCombo = 0; rage = 0; rageLvl = 0; pops = []; busy = Array(9).fill(false);
+  gt = 0; spawnAt = 0.6; tutLeft = 3; lastTap = 0; lastMistake = 0; streakMarks = 0; dodges = 0; goldSeen = 0; goldClicked = 0;
+  greedy = false; fast = false; forceNext = ""; reactSum = 0; reactN = 0; floats = []; sayTxt = ""; sayUntil = 0; banner = null; flashA = 0; shakeT = 0;
+  boss = null; bossSeen = false; bossWon = false; bossHits = 0; endQuote = ""; fooled = ""; record = false; pauseUntil = 0;
+}
+const mult = () => Math.min(3, 1 + combo / 10);
+const active = c => rageLvl >= CHEATS[c];
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function weighted(w) { let t = 0; for (const k in w) t += w[k]; let r = Math.random() * t; for (const k in w) { if (r < w[k]) return k; r -= w[k]; } return "roll"; }
+
+function say(txt, dur = 2, force = false) { if (!force && gt < sayUntil - 0.5) return; sayTxt = T(txt); sayUntil = gt + dur; }
+function floatText(txt, x, y, col = YELLOW, px = 70) { floats.push({txt: T(txt), x, y, col, px, t: gt}); }
+
+function addRage(v) {
+  rage = Math.max(rage + v, RAGE_AT[rageLvl]);
+  if (state === "play" && rageLvl < 4 && rage >= RAGE_AT[rageLvl + 1]) {
+    rageLvl++;
+    banner = {txt: T(["", "HE NOTICED YOU'RE WINNING.", "NOW HE'S CHEATING.", "HE'S SABOTAGING YOU.", "CHAOS."][rageLvl]), col: RAGE_COLORS[rageLvl], t: gt};
+    say(["", "I see what you're doing.", "Fine. No more Mr. Nice Log.", "You asked for it.", "NO. MORE. RULES."][rageLvl], 2.4, true);
+    sfx("taunt", -4, 0.9);
+  }
+}
+
+// ---------------- spawning (same numbers as the game) ----------------
+function pickKind() {
+  if (forceNext) { const f = forceNext; forceNext = ""; return f; }
+  const w = {log: 0.25 + 0.03 * rageLvl, golden_roll: 0.08};
+  if (active("fake_gold") || (greedy && rageLvl >= 1)) w.log_gold = greedy ? 0.30 : 0.10;
+  for (const c of ["quick_roll", "swap", "bomb"]) if (active(c)) w[c] = 0.10;
+  w.roll = 0.40;
+  return weighted(w);
+}
+function headSize(face, hw = 270) { const i = IMG["h_" + face]; const w = hw * 1.6; return [w, i ? w * i.height / i.width : w * 0.8]; }
+function pop(idx, kind, up) {
+  busy[idx] = true;
+  const isLog = kind.startsWith("log");
+  let face = null, img, w, h;
+  if (isLog) { face = kind === "log_gold" ? "gold" : pick(FACES); [w, h] = headSize(face); }
+  else {
+    img = kind === "golden_roll" ? "gold_roll" : kind === "bomb" ? "bomb" : "roll";
+    const i = IMG[img]; w = 200; h = i ? 200 * i.height / i.width : 227;
+    if (kind === "golden_roll") goldSeen++;
+  }
+  if (kind === "quick_roll") up = 0.45;
+  const p = {idx, kind, isLog, face, img, w, h, t0: gt, up, hit: false, swapped: false, gone: false, rot: 0, sx: 1, sy: 1, downAt: gt + 0.12 + up};
+  if (kind === "swap") { p.t1 = fast ? 0.25 : Math.max(0.35, up * 0.4); p.downAt = gt + 0.12 + p.t1 + 0.15 + Math.max(0.5, up - p.t1); }
+  if (kind === "bomb") sfx("hiss", -10);
+  if (kind === "log" && Math.random() < 0.25 && tutLeft === 0) { const [x, y] = popWorld(idx, -360); floatText(pick(["Hi!", "Tap me!", "Boo!", "Miss me?", "It's me!", "Peekaboo!", "Pick me!", "Go on..."]), x, y, PAPER, 44); }
+  pops.push(p);
+  return p;
+}
+function popWorld(idx, relY) { const r = Math.floor(idx / 3), c = idx % 3; return [holeX(c), holeY(r) + relY * ROW_SCALE[r]]; }
+
+function bossBlocked(i) { return boss && (i === boss.col || i === boss.col - 3 || i === boss.target || i === boss.target - 3); }
+function pickHole(open, kind) {
+  const cand = open.filter(i => !bossBlocked(i)); if (!cand.length) return -1;
+  if (!boss) return pick(cand);
+  const rollLike = ["roll", "golden_roll", "quick_roll", "swap", "bomb"].includes(kind);
+  const pref = cand.filter(i => (i % 3 !== 1) === rollLike);
+  return pref.length && Math.random() < 0.7 ? pick(pref) : pick(cand);
+}
+function spawn() {
+  const k = Math.min(1, gt / ROUND_TIME);
+  let open = []; for (let i = 0; i < 9; i++) if (!busy[i]) open.push(i);
+  if (tutLeft > 0) {
+    const ti = !busy[4] ? 4 : (open.length ? pick(open) : -1);
+    if (ti >= 0) {
+      const tk = {3: "roll", 2: "log", 1: "golden_roll"}[tutLeft];
+      pop(ti, tk, 2.4);
+      const [x, y] = popWorld(ti, -400);
+      floats.push({txt: T({roll: "TAP IT!", log: "NEVER TAP HIM!", golden_roll: "GOLD = BONUS! TAP IT!"}[tk]), x, y, col: {roll: GREEN, log: RED, golden_roll: YELLOW}[tk], px: 54, t: gt, life: 2.6, still: true});
+      tutLeft--;
+    }
+    lastTap = gt; spawnAt = gt + 2.8; return;
+  }
+  if (open.length) {
+    const k0 = pickKind(), idx = pickHole(open, k0), hard = rageLvl >= 4 || !!boss;
+    const up = (1.3 + (0.7 - 1.3) * k) * (hard ? 0.85 : 1);
+    if (idx >= 0) {
+      pop(idx, k0, up);
+      const dbl = hard ? 0.45 : (gt > 30 ? 0.2 : 0);
+      if (Math.random() < dbl && open.length > 1) {
+        open = open.filter(i => i !== idx);
+        const k2 = Math.random() < 0.55 ? "roll" : "log", i2 = pickHole(open, k2);
+        if (i2 >= 0) {
+          pop(i2, k2, up);
+          if (hard && Math.random() < 0.3 && open.length > 1) {
+            open = open.filter(i => i !== i2);
+            const k3 = Math.random() < 0.6 ? "log" : "roll", i3 = pickHole(open, k3);
+            if (i3 >= 0) pop(i3, k3, up);
+          }
+        }
+      }
+    }
+  }
+  let gap = (0.85 + (0.42 - 0.85) * k) * rnd(0.8, 1.2);
+  if (rageLvl >= 4) gap *= 0.72;
+  if (boss) gap *= 0.8;
+  spawnAt = gt + gap;
+}
+
+// ---------------- pop animation helpers ----------------
+// local y (relative to the hole centre, before row scale) of the item's TOP edge
+function popTop(p) {
+  const hidden = 10, up = 35 - p.h + (p.isLog ? p.h * HEAD_FOOT - HEAD_LIFT : 0);
+  const a = gt - p.t0;
+  if (p.down0 !== undefined) { const d = Math.min(1, (gt - p.down0) / 0.12); return p.downFrom + (hidden - p.downFrom) * d * d; }
+  if (a < 0.12) { const t = a / 0.12, b = 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2); return hidden + (up - hidden) * b; }
+  return up;
+}
+function startDown(p) { if (p.down0 !== undefined) return; p.downFrom = popTop(p); p.down0 = gt; }
+function doSwap(p) {
+  if (p.hit || p.gone) return;
+  p.isLog = true; p.swapped = true; p.face = "laugh2"; [p.w, p.h] = headSize("laugh2"); p.sx = p.sy = 0.7; p.swapT = gt;
+  const [x, y] = popWorld(p.idx, -420); floatText("SWITCH!", x, y, PAPER, 46); sfx("taunt", -6, 1.3);
+}
+function onHide(p) {
+  p.gone = true; busy[p.idx] = false;
+  if (state !== "play" || p.hit) return;
+  if (p.kind === "bomb" || p.kind === "log_gold" || p.swapped) { dodge(); return; }
+  if (p.isLog) return;
+  if (combo >= 3) { const [x, y] = popWorld(p.idx, -310); floatText("combo lost", x, y, PAPER, 40); say(pick(["Too slow!", "Missed one!", "Yawn."]), 1.5); }
+  combo = 0;
+}
+function dodge() {
+  dodges++; addRage(2);
+  if (dodges === 3) say("Stop doing that.", 2, true);
+  else if (dodges === 5) { say("Okay. I'm done playing fair.", 2.4, true); if (rageLvl < 3) addRage(RAGE_AT[rageLvl + 1] - rage + 0.1); }
+  else if (Math.random() < 0.4) say(pick(["Lucky.", "Hmph.", "Next time."]), 1.5);
+}
+
+// ---------------- hits ----------------
+function loseLife(x, y, line, cause) {
+  if (state !== "play") return;
+  lives--; combo = 0; lastMistake = gt; streakMarks = 0; fooled = cause;
+  rage = Math.max(rage - 4, RAGE_AT[rageLvl]);
+  flashA = 0.55; shakeT = gt;
+  floatText(cause, x, y, RED, 80); say(line, 2, true);
+  sfx("punish"); sfx("laugh", -4); vibrate(lives > 0 ? 70 : 250);
+  if (lives === START_LIVES - 1) floatText("3 MISTAKES = GAME OVER", 540, 860, PAPER, 40);
+  if (lives <= 0) { endRound("YOU FELL FOR IT!"); return; }
+  pauseUntil = performance.now() + 350;
+}
+function hitPop(p, x, y) {
+  if (p.hit || p.gone) return;
+  lastTap = gt;
+  if (p.isLog) {
+    p.hit = true;
+    let line = "Got you.", cause = "MR. LOG!";
+    if (p.kind === "log_gold") { line = "Shiny, huh? Got you."; cause = "FAKE GOLD!"; }
+    else if (p.swapped) { line = "Should've been faster."; cause = "SWITCHED!"; }
+    p.punchT = gt; loseLife(x, y, line, cause);
+    return;
+  }
+  p.hit = true;
+  if (p.kind === "bomb") { p.gone = true; busy[p.idx] = false; sfx("boom"); loseLife(x, y, "You saw the fuse, right?", "BOMB!"); return; }
+  reactSum += gt - (p.t0 + 0.12); reactN++;
+  if (!fast && reactN >= 8 && reactSum / reactN < 0.42) { fast = true; say("Fast fingers, huh? Let's see.", 2.2); }
+  combo++; bestCombo = Math.max(bestCombo, combo);
+  if (combo === 5) floatText("COMBO! Fast taps = more points", 540, 780, YELLOW, 44);
+  if (combo % 10 === 0) { addRage(4); say({10: "Getting cocky?", 20: "Stop. That.", 30: "I hate you."}[combo] || "STOP IT.", 2); }
+  let base = 10, gain = 1;
+  if (p.kind === "golden_roll") {
+    base = 50; gain = 3; goldClicked++;
+    if (!greedy && goldClicked >= 3 && goldClicked / goldSeen >= 0.75) { greedy = true; forceNext = "log_gold"; say("You like shiny things, huh?", 2.4, true); }
+  } else if (p.kind === "quick_roll") { base = 20; gain = 1.5; }
+  else if (p.kind === "swap") { base = 25; gain = 2; }
+  addRage(gain * (1 + (mult() - 1) * 0.5));
+  const pts = Math.round(base * mult()); score += pts;
+  floatText("+" + pts, x, y, base > 10 ? YELLOW : GREEN, 70);
+  sfx(base > 10 ? "ding" : "plop", base > 10 ? -7 : -5, 1 + Math.min(combo, 20) * 0.03);
+  p.squashT = gt; startDown(p); p.downAt = gt;
+}
+function hitBoss(x, y) {
+  if (!boss || gt < boss.cd) return;
+  boss.cd = gt + 0.9; bossHits++; lastTap = gt; boss.punchT = gt;
+  loseLife(x, y, "You touched the BOSS!", "BIG LOG!");
+}
+
+// ---------------- boss: BIG LOG ----------------
+function bossStart() {
+  bossSeen = true;
+  boss = {col: 1, target: -1, moving: false, warned: false, wait: 3, sayT: gt + 2.5, face: "angry", t0: gt, cd: 0, rot: 0, state: "up", st: gt};
+  sfx("sting", 0, 0.8); shakeT = gt;
+  floatText("BOSS!", 540, 600, RED, 110); say("Enough. Meet BIG LOG.", 2.6, true);
+}
+function bossTick(dt) {
+  if (!boss) return;
+  if (gt >= boss.sayT) { boss.sayT = gt + rnd(3.5, 5); say(pick(["Meet BIG LOG.", "Don't. Touch. Me.", "I'm much bigger than I look.", "Tap anything but me.", "Almost there... I can wait."]), 1.8); }
+  if (boss.moving) {
+    const a = gt - boss.st;
+    if (boss.state === "down" && a >= 0.22) { boss.col = boss.target; boss.face = "angry"; boss.state = "up"; boss.st = gt; sfx("plop", -6, 0.6); }
+    else if (boss.state === "up" && a >= 0.32) { boss.moving = false; boss.target = -1; boss.wait = rnd(3, 4.5); }
+    return;
+  }
+  boss.wait -= dt;
+  if (boss.wait <= 0.7 && !boss.warned) { boss.warned = true; boss.face = "laugh2"; boss.wiggleT = gt; sfx("taunt", -8, 0.7); }
+  if (boss.wait <= 0) {
+    boss.warned = false;
+    const free = [], all = [];
+    for (let i = 0; i < 9; i++) if (i !== boss.col) { all.push(i); if (!busy[i]) free.push(i); }
+    boss.target = pick(free.length ? free : all); boss.moving = true; boss.state = "down"; boss.st = gt;
+  }
+}
+function bossGeom() {   // world rect of the boss head
+  const r = Math.floor(boss.col / 3), c = boss.col % 3, sc = ROW_SCALE[r];
+  const i = IMG["h_" + boss.face]; const w = BOSS_W, h = i ? w * i.height / i.width : w * 0.8;
+  const hidden = 40, up = 35 - h + h * HEAD_FOOT - HEAD_LIFT;
+  const a = gt - boss.st; let top;
+  if (boss.state === "up") { const t = Math.min(1, a / (boss.moving ? 0.32 : 0.5)); const b = 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2); top = hidden + (up - hidden) * b; }
+  else { const t = Math.min(1, a / 0.22); top = up + (hidden + h - up) * t * t; }
+  return {cx: holeX(c), cy: holeY(r), sc, w, h, top, r};
+}
+
+// ---------------- round flow ----------------
+function startRound() {
+  initAudio(); if (AC && AC.state === "suspended") AC.resume();
+  reset(); state = "play"; showUI(""); say("Tap the paper. NEVER tap Mr. Log.", 2.5, true);
+  track("start");
+}
+function endRound(title) {
+  if (state !== "play") return;
+  if (title === "TIME'S UP!" && boss && bossHits === 0) { bossWon = true; score += BOSS_BONUS; title = "BOSS DEFEATED!"; sfx("ding", 0, 1.2); endQuote = pick(["Fine. You win this one. Don't get used to it.", "Beginner's luck, you little turd.", "I let you win. Obviously."]); }
+  else endQuote = title === "TIME'S UP!" ? "Time's up. And I'm still here." : "You fell for it. Like everyone.";
+  state = "over"; endTitle = title; score = Math.round(score);
+  record = score > best; if (record) { best = score; try { localStorage.setItem("mrlog_demo_best", String(best)); } catch (e) {} }
+  track("end"); track(bossWon ? "end-boss" : (title === "TIME'S UP!" ? "end-time" : "end-lives"));
+  setTimeout(() => showUI("over"), 900);
+}
+const rankOf = s => { let n = RANKS[0][1]; for (const r of RANKS) if (s >= r[0]) n = r[1]; return T(n); };
+
+// ---------------- share / store ----------------
+function demoURL() { return /github\.io$/.test(location.hostname) ? location.origin + location.pathname : DEMO_URL; }
+async function share() {
+  track("share-click");
+  const url = demoURL() + "?beat=" + score + (LANG === "pl" ? "&lang=pl" : "");
+  const txt = LANG === "pl"
+    ? `Wyzywam Cię! 😤 Zdobyłem ${score} pkt w „Głupia gra: Nie klikaj!”. Pobijesz to? Gra działa od razu w przeglądarce. Tylko nie klikaj Pana Kloca 💩🧻`
+    : `I challenge you! 😤 I scored ${score} in "Stupid Game: Don't Click!". Can you beat it? It runs right in your browser. Just don't tap Mr. Log 💩🧻`;
+  if (navigator.share) {
+    try { await navigator.share({title: "Stupid Game: Don't Click!", text: txt, url}); track("share-done"); return; } catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(txt + "\n" + url); toast(T("Link copied – paste it to a friend!")); track("share-copy"); }
+  catch (e) { toast(url); }
+}
+function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.style.opacity = 1; setTimeout(() => el.style.opacity = 0, 2400); }
+
+// ---------------- HTML panels (menu / game over) ----------------
+const ui = document.getElementById("ui");
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+function showUI(which) {
+  if (!which) { ui.innerHTML = ""; return; }
+  const soundRow = `<div class="row"><button id="bSnd">${T(muted ? "SOUND: off" : "SOUND: on")}</button><button id="bLang">POLSKI / ENGLISH</button></div>`;
+  if (which === "menu") {
+    ui.innerHTML = `<div class="panel">
+      <h1>STUPID GAME:<br>DON'T CLICK!</h1>
+      <img class="head" src="a/h_idle.webp" alt="Mr. Log">
+      ${beat ? `<p class="yellow" style="font-size:20px">${esc(TF("Your friend scored %d.", beat))}<br>${esc(T("Can you beat it?"))}</p>` : ""}
+      <p style="font-size:18px">${esc(T("Tap the paper. NEVER tap Mr. Log."))}</p>
+      <p class="small">${esc(T("60 seconds. 3 lives. Free, no install."))}</p>
+      <button id="bPlay" class="btn play pulse">${T("PLAY")}</button>
+      <a class="btn ghost" id="bStore" href="${STORE}" target="_blank" rel="noopener">${T("GET THE FULL GAME")}</a>
+      ${soundRow}</div>`;
+  } else {
+    let friend = "";
+    if (beat) friend = score > beat ? `<p class="green">${esc(TF("You beat your friend's %d!", beat))}</p>` : `<p class="red">${esc(TF("Your friend still leads: %d", beat))}</p>`;
+    ui.innerHTML = `<div class="panel">
+      <h2 class="${endTitle === "BOSS DEFEATED!" ? "green" : "red"}">${esc(T(endTitle))}</h2>
+      <div class="big">${score}</div>
+      <div class="rank">${esc(rankOf(score))}</div>
+      <p class="${record ? "yellow" : ""}">${record ? esc(T("NEW RECORD!")) : esc(TF("Best: %d", best))}</p>
+      ${friend}
+      <p class="small">${LANG === "pl" ? "„" : "“"}${esc(T(endQuote))}”</p>
+      <button id="bShare" class="pulse">${T("CHALLENGE A FRIEND")}</button>
+      <a class="btn play" id="bStore" href="${STORE}" target="_blank" rel="noopener">▶ ${T("GET THE FULL GAME")}</a>
+      <p class="small">${esc(T("Full game: Endless mode, daily challenge, 14 tricks, hats, ranking."))}</p>
+      <button id="bAgain" class="ghost">${T("PLAY AGAIN")}</button>
+      ${soundRow}</div>`;
+  }
+  const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
+  on("bPlay", startRound); on("bAgain", startRound); on("bShare", share);
+  on("bStore", () => track(which === "menu" ? "store-menu" : "store-end"));
+  on("bSnd", () => { muted = !muted; try { localStorage.setItem("mrlog_muted", muted ? "1" : "0"); } catch (e) {} initAudio(); showUI(which); });
+  on("bLang", () => { LANG = LANG === "pl" ? "en" : "pl"; try { localStorage.setItem("mrlog_lang", LANG); } catch (e) {} document.documentElement.lang = LANG; showUI(which); });
+}
+
+// ---------------- input ----------------
+function hitHead(p, wx, wy, x0, y0, w, h, face) {
+  if (wx < x0 || wx > x0 + w || wy < y0 || wy > y0 + h) return false;
+  const m = MASK["h_" + face]; if (!m) return true;
+  const px = Math.floor((wx - x0) / w * m.w), py = Math.floor((wy - y0) / h * m.h);
+  return m.d[(py * m.w + px) * 4 + 3] > 40;
+}
+cv.addEventListener("pointerdown", e => {
+  if (state !== "play" || performance.now() < pauseUntil) return;
+  e.preventDefault();
+  const wx = e.clientX / S - OX, wy = e.clientY / S;
+  // front rows first (they are drawn on top)
+  for (let r = 2; r >= 0; r--) {
+    const cy = holeY(r), sc = ROW_SCALE[r], clipB = cy + 55 * sc;
+    if (wy > clipB) continue;
+    for (const p of pops) {
+      if (p.gone || p.hit || Math.floor(p.idx / 3) !== r) continue;
+      const cx = holeX(p.idx % 3), top = cy + popTop(p) * sc, w = p.w * sc, h = p.h * sc, x0 = cx - w / 2;
+      const ok = p.isLog ? hitHead(p, wx, wy, x0, top, w, h, p.face) : (wx >= x0 - 12 && wx <= x0 + w + 12 && wy >= top - 12 && wy <= top + h);
+      if (ok) { hitPop(p, wx, wy); return; }
+    }
+    if (boss && bossGeom().r === r) {
+      const g = bossGeom(), w = g.w * g.sc, h = g.h * g.sc, x0 = g.cx - w / 2, top = g.cy + g.top * g.sc;
+      if (wy < g.cy + 55 * g.sc && hitHead(null, wx, wy, x0, top, w, h, boss.face)) { hitBoss(wx, wy); return; }
+    }
+  }
+}, {passive: false});
+
+// ---------------- drawing ----------------
+function txt(s, x, y, px, col, outline = 10, align = "center") {
+  ctx.font = `700 ${px}px Poppins, Arial, sans-serif`; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+  if (outline) { ctx.lineWidth = outline; ctx.strokeStyle = INK; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = col; ctx.fillText(s, x, y);
+}
+function fitTxt(s, x, y, px, col, outline, maxW) {
+  ctx.font = `700 ${px}px Poppins, Arial, sans-serif`; const w = ctx.measureText(s).width;
+  if (w > maxW) px = Math.floor(px * maxW / w); txt(s, x, y, px, col, outline);
+}
+function drawItem(p, cx, cy, sc) {
+  const top = popTop(p);
+  let sx = p.sx, sy = p.sy, rot = 0;
+  if (p.kind === "swap" && !p.swapped) {
+    const a = gt - p.t0 - 0.12 - p.t1;
+    if (a >= 0 && a < 0.15) rot = [0.18, -0.18, 0][Math.min(2, Math.floor(a / 0.05))];
+  }
+  if (p.swapT !== undefined) { const t = Math.min(1, (gt - p.swapT) / 0.12); sx = sy = 0.7 + 0.3 * t; }
+  if (p.squashT !== undefined) { const t = Math.min(1, (gt - p.squashT) / 0.06); sx = 1 + 0.3 * t; sy = 1 - 0.4 * t; }
+  if (p.punchT !== undefined) { const t = (gt - p.punchT) / 0.16; if (t < 1) sx = sy = 1 + 0.15 * Math.sin(Math.PI * t); }
+  const im = p.isLog ? IMG["h_" + p.face] : IMG[p.img]; if (!im) return;
+  const w = p.w * sc, h = p.h * sc, y = cy + top * sc;
+  ctx.save(); ctx.translate(cx, y + h / 2); ctx.rotate(rot); ctx.scale(sx, sy);
+  if (p.kind === "bomb") { const f = Math.floor(gt / 0.12) % 2; if (f) ctx.filter = "brightness(1.15) sepia(.25)"; }
+  if (p.hit && p.isLog) ctx.filter = "brightness(1.1)";
+  ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+}
+function drawBoss() {
+  const g = bossGeom(), w = g.w * g.sc, h = g.h * g.sc, top = g.cy + g.top * g.sc;
+  ctx.save(); ctx.beginPath(); ctx.rect(g.cx - w, 0, w * 2, g.cy + 55 * g.sc); ctx.clip();
+  // pulsing red glow behind
+  const a = 0.75 + 0.25 * Math.sin(gt * Math.PI * 2);
+  const gr = ctx.createRadialGradient(g.cx, top + h * 0.45, 10, g.cx, top + h * 0.45, w * 0.65);
+  gr.addColorStop(0, `rgba(242,31,13,${0.8 * a})`); gr.addColorStop(1, "rgba(242,31,13,0)");
+  ctx.fillStyle = gr; ctx.fillRect(g.cx - w, top - h * 0.3, w * 2, h * 1.5);
+  let rot = 0; if (boss.wiggleT !== undefined && gt - boss.wiggleT < 0.37) rot = Math.floor((gt - boss.wiggleT) / 0.08) % 2 ? -0.05 : 0.05;
+  let s = 1; if (boss.punchT !== undefined && gt - boss.punchT < 0.18) s = 1 + 0.08 * Math.sin(Math.PI * (gt - boss.punchT) / 0.18);
+  ctx.translate(g.cx, top + h); ctx.rotate(rot); ctx.scale(s, s);
+  const im = IMG["h_" + boss.face]; if (im) ctx.drawImage(im, -w / 2, -h, w, h);
+  txt("BIG LOG", 0, -h + 10, 58 * g.sc, RED, 12);
+  ctx.restore();
+}
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = "#0d0b09"; ctx.fillRect(0, 0, W, H);
+  let shx = 0, shy = 0; if (gt - shakeT < 0.3 && state !== "menu") { shx = rnd(-14, 14); shy = rnd(-10, 10); }
+  ctx.setTransform(DPR * S, 0, 0, DPR * S, (OX + shx) * S * DPR, shy * S * DPR);
+  // background: cover the logical area, anchored to the bottom (pavement stays under the holes)
+  const bg = IMG.bg;
+  if (bg) { const bw = Math.max(1080, LH * bg.width / bg.height), bh = bw * bg.height / bg.width; ctx.drawImage(bg, (1080 - bw) / 2, LH - bh, bw, bh); }
+  else { ctx.fillStyle = "#3a332c"; ctx.fillRect(0, 0, 1080, LH); }
+  // holes, row by row (back to front)
+  for (let r = 0; r < 3; r++) {
+    const cy = holeY(r), sc = ROW_SCALE[r];
+    for (let c = 0; c < 3; c++) {
+      const hw = 320 * sc, hh = 132 * sc; if (IMG.hole) ctx.drawImage(IMG.hole, holeX(c) - hw / 2, cy - hh / 2, hw, hh);
+    }
+    if (boss && bossGeom().r === r) drawBoss();
+    for (const p of pops) {
+      if (p.gone || Math.floor(p.idx / 3) !== r) continue;
+      const cx = holeX(p.idx % 3);
+      ctx.save(); ctx.beginPath(); ctx.rect(cx - 300 * sc, 0, 600 * sc, cy + 55 * sc); ctx.clip();
+      drawItem(p, cx, cy, sc); ctx.restore();
+    }
+    for (let c = 0; c < 3; c++) { const hw = 320 * sc, hh = 132 * sc; if (IMG.hole_front) ctx.drawImage(IMG.hole_front, holeX(c) - hw / 2, cy - hh / 2, hw, hh); }
+  }
+  if (state === "play" || state === "over") {
+    // HUD (same places as in the game)
+    txt(String(Math.round(score)), 540, 155, 120, YELLOW, 16);
+    const tl = Math.max(0, Math.ceil(ROUND_TIME - gt));
+    txt(`0:${String(tl).padStart(2, "0")}`, 540, 255, 56, tl <= 10 ? RED : PAPER, 10);
+    for (let i = 0; i < lives; i++) if (IMG.roll) ctx.drawImage(IMG.roll, 540 - lives * 38 + i * 76 + 5, 292, 66, 76);
+    if (combo >= 3) txt(`COMBO ${combo}  ·  x${mult().toFixed(1)}`, 540, 420, 60, GREEN, 12);
+    if (gt < sayUntil && sayTxt) fitTxt(sayTxt, 540, 565, 46, YELLOW, 10, 1020);
+    else if (gt < 6) fitTxt(T("Tap the paper. NEVER tap Mr. Log."), 540, 500, 40, PAPER, 8, 1020);
+    if (banner && gt - banner.t < 1.3) { const a = Math.min(1, (1.3 - (gt - banner.t)) / 0.3); ctx.globalAlpha = a; fitTxt(banner.txt, 540, 700, 64, banner.col, 12, 1020); ctx.globalAlpha = 1; }
+  }
+  // floating texts
+  floats = floats.filter(f => gt - f.t < (f.life || 1.0));
+  for (const f of floats) {
+    const a = gt - f.t, life = f.life || 1.0, al = Math.min(1, (life - a) / 0.3);
+    ctx.globalAlpha = Math.max(0, al); fitTxt(f.txt, Math.min(1040 - 10, Math.max(40, f.x)), f.y - (f.still ? 0 : a * 90), f.px, f.col, 10, 1000); ctx.globalAlpha = 1;
+  }
+  if (flashA > 0) { ctx.fillStyle = `rgba(224,40,30,${flashA})`; ctx.fillRect(-OX, 0, W / S, LH); }
+  if (state === "over") { ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(-OX, 0, W / S, LH); }
+}
+
+// ---------------- main loop ----------------
+function frame(now) {
+  let dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+  if (state === "play" && now >= pauseUntil) {
+    gt += dt;
+    if (gt - lastTap > 4.5) { lastTap = gt; say(pick(["Bro is speedrunning boredom.", "I'd rather watch my phone charge.", "Hello? Anyone there?", "Did you fall asleep?", "Tap something. Not me. Something."]), 2); }
+    addRage(dt * RAGE_TIME_GAIN);
+    const marks = Math.floor((gt - lastMistake) / 15);
+    if (marks > streakMarks) { streakMarks = marks; addRage(5); say(["Getting cocky?", "No mistakes? Suspicious.", "OK. Now I'm mad."][Math.min(marks - 1, 2)], 2.2); }
+    if (gt >= spawnAt) spawn();
+    for (const p of pops) {
+      if (p.gone) continue;
+      if (p.kind === "swap" && !p.swapped && !p.hit && gt - p.t0 >= 0.12 + p.t1 + 0.15) doSwap(p);
+      if (p.down0 === undefined && gt >= p.downAt && !(p.kind === "swap" && !p.swapped && gt - p.t0 < 0.12 + p.t1 + 0.15)) startDown(p);
+      if (p.down0 !== undefined && gt - p.down0 >= 0.12) onHide(p);
+    }
+    pops = pops.filter(p => !p.gone);
+    if (!bossSeen && gt >= BOSS_AT) bossStart();
+    bossTick(dt);
+    if (gt >= ROUND_TIME) endRound("TIME'S UP!");
+  } else if (state === "over") {
+    gt += dt * 0.0;   // freeze the board under the panel
+  }
+  if (flashA > 0) flashA = Math.max(0, flashA - dt * 1.2);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+// ---------------- boot ----------------
+document.documentElement.lang = LANG;
+reset(); gt = 0;
+Promise.all(IMG_LIST.map(loadImg).concat([document.fonts ? document.fonts.load("700 40px Poppins") : Promise.resolve()])).then(() => {
+  FACES.concat(["gold"]).forEach(f => makeMask("h_" + f));
+  showUI("menu"); track("view" + (beat ? "-challenged" : ""));
+  requestAnimationFrame(frame);
+});
+</script>
 </body>
 </html>
